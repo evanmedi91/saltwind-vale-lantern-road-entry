@@ -52,3 +52,6 @@ Open `index.html` in any modern browser — that is all. (Optionally run
 ## License
 
 MIT — see `LICENSE`.
+[![make.fun](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/evanmedi91/saltwind-vale-lantern-road-entry/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/evanmedi91/saltwind-vale-lantern-road-entry/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard)
