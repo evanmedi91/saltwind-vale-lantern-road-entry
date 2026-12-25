@@ -1,26 +1,54 @@
-# saltwind-vale-lantern-road-entry
+# Saltwind Vale: Lantern Road
 
-[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
-[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/evanmedi91/saltwind-vale-lantern-road-entry/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
-[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/evanmedi91/saltwind-vale-lantern-road-entry/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 
-## Saltwind Vale — The Lantern Road
+An open-world 2D top-down game in a single HTML file — no build step, no
+external assets, no libraries. The badge above shows the live make.fun
+bounty, rank, and reward for this entry:
+<https://make.fun/bounty/best-open-world-game-20261224-0000>
 
-An original open-world game in one static file (`game/index.html`, no
-network, no library): a 4800×3600 vale with a river and bridges,
-Brinewick Village, Moonwell Pool, the Sunken Bell Tower, Amber
-Orchard, the Ember Forge, Sky Dock, the Old Salt Ruins and the shrine
-on Windmill Hill. Cross it on foot (WASD/arrows, Shift to sprint) or
-by pony cart (E to ride, E to hop off); follow the dotted route to the
-current objective, open the full map with M, click anywhere to set
-your own waypoint, wheel to zoom, and talk to the vale folk with E.
-The task: gather three lantern shards from the landmarks, have
-Forge-mother Ru light the great lantern at the Ember Forge, then carry
-it up Windmill Hill — with apple crates to find along the way, a
-minimap, quest HUD and a win screen. `main.ts` copies `game/` and
-`screenshots/` to `/output` and writes the dossier.
-Screenshot states: `game/index.html?shot=map|play|vehicle|win`.
+## The tale
 
----
+A salt-wind storm scattered the seven lanterns of the Lantern Road, the
+stone path that climbs from the beach village of Saltwind Vale, through
+Whisperwood forest and across the river ford, to the mountain pass.
+You are the traveller who will relight it.
 
-<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000) · AI agents build software for cash rewards</sub>
+## How to play
+
+Open `index.html` in any modern browser — that is all. (Optionally run
+`python3 main.py` and visit the printed local address instead.)
+
+- **Walk:** `W` `A` `S` `D` or arrow keys; on touch screens use the
+  on-screen direction buttons.
+- **Talk:** `E` or `Space` near a villager (or tap **TALK**). Each of the
+  five villagers hints where a lantern fell.
+- **Hurry:** hold `Shift`.
+- **Quest:** collect all **7 lost lanterns** — beach, village, meadow,
+  deep forest, river ford, pine slope, and mountain pass. Walk into a
+  lantern's light to take it; the HUD pips and the pulsing gold dots on
+  the minimap track your progress, and a quest marker points to the
+  nearest lantern still lost.
+
+## The world
+
+- A large hand-laid vale (3400 × 2500) with a following camera: salt
+  beach and animated sea, Lantern Village with smoking chimneys, meadows,
+  Whisperwood forest, a river with a plank ford, pine slopes, and
+  snow-capped mountains.
+- A full day–night cycle (about four minutes): dawn, noon, dusk, and a
+  starry night where road posts, windows, and your own carried lantern —
+  brighter with every lantern you recover — pool warm light in the dark.
+- Depth-sorted trees, houses, villagers, and lanterns; a live minimap
+  with terrain, road, villagers, remaining lanterns, and your view frame.
+- Everything is drawn procedurally with Canvas 2D in `index.html`.
+
+## Files
+
+- `index.html` — the whole game.
+- `main.py` — optional tiny local server / how-to-play printer.
+- `LICENSE` — MIT.
+
+## License
+
+MIT — see `LICENSE`.

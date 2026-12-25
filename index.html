@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Saltwind Vale: Lantern Road</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #101826; }
+  body { font-family: Georgia, "Times New Roman", serif; color: #fff7e0; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  .panel {
+    position: fixed; z-index: 5; background: rgba(16, 24, 38, .78);
+    border: 1px solid rgba(255, 214, 130, .55); border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.35); backdrop-filter: blur(4px);
+  }
+  #hud { top: 12px; left: 12px; padding: 10px 14px; max-width: min(430px, calc(100vw - 190px)); }
+  #hud h1 { font-size: clamp(18px, 3vw, 28px); letter-spacing: .04em; color: #ffd982; line-height: 1.05; }
+  #hud .sub { font-size: 13px; opacity: .92; margin-top: 3px; font-family: system-ui, sans-serif; }
+  #quest { margin-top: 8px; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.35; }
+  #quest b { color: #ffe9a8; }
+  #lanternBar { display: flex; gap: 5px; margin-top: 7px; }
+  .pip { width: 24px; height: 10px; border-radius: 99px; border: 1px solid #ffd982; background: rgba(255,255,255,.12); }
+  .pip.on { background: linear-gradient(90deg, #ff9d3c, #ffe27a); box-shadow: 0 0 10px #ffc95e; }
+  #clock { margin-top: 7px; font-family: system-ui, sans-serif; font-size: 12px; opacity: .9; }
+  #minimapWrap { top: 12px; right: 12px; padding: 8px; text-align: center; }
+  #minimapWrap .label { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #ffd982; margin-bottom: 5px; }
+  #minimap { display: block; width: 150px; height: 112px; border-radius: 9px; background: #274d3d; }
+  #toast {
+    left: 50%; bottom: 118px; transform: translateX(-50%) translateY(16px);
+    padding: 10px 16px; font-family: system-ui, sans-serif; font-size: 15px;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; white-space: nowrap;
+    max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #dialog {
+    left: 50%; bottom: 18px; transform: translateX(-50%); width: min(680px, calc(100vw - 24px));
+    padding: 14px 18px 12px; display: none;
+  }
+  #dialog.show { display: block; }
+  #dialogName { color: #ffd982; font-size: 18px; margin-bottom: 4px; }
+  #dialogText { font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.45; }
+  #dialogHint { font-family: system-ui, sans-serif; font-size: 12px; opacity: .75; margin-top: 8px; }
+  #help {
+    left: 12px; bottom: 12px; padding: 8px 11px; font-family: system-ui, sans-serif;
+    font-size: 12px; line-height: 1.5; opacity: .96;
+  }
+  kbd { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-family: inherit; }
+  #touch { position: fixed; right: 14px; bottom: 14px; z-index: 6; display: none; width: 168px; height: 168px; }
+  .tbtn {
+    position: absolute; width: 54px; height: 54px; border-radius: 50%;
+    border: 1px solid rgba(255,217,130,.8); background: rgba(16,24,38,.68); color: #ffe9a8;
+    font-size: 22px; font-family: system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .tbtn:active { background: rgba(255,157,60,.75); color: #201408; }
+  #btnUp { left: 57px; top: 0; } #btnLeft { left: 0; top: 57px; }
+  #btnRight { right: 0; top: 57px; } #btnDown { left: 57px; bottom: 0; }
+  #btnAct { left: 57px; top: 57px; font-size: 13px; font-weight: 700; background: rgba(122,72,18,.78); }
+  #win {
+    inset: 0; z-index: 10; display: none; place-items: center; position: fixed;
+    background: radial-gradient(circle at 50% 42%, rgba(255,190,80,.28), rgba(5,10,20,.72) 62%);
+  }
+  #win.show { display: grid; }
+  #winCard { text-align: center; padding: 30px 38px; max-width: calc(100vw - 32px); }
+  #winCard h2 { font-size: clamp(30px, 6vw, 54px); color: #ffe27a; text-shadow: 0 0 24px rgba(255,170,50,.8); }
+  #winCard p { font-family: system-ui, sans-serif; margin: 12px 0 18px; line-height: 1.55; }
+  #again { border: 0; border-radius: 99px; padding: 12px 24px; font-size: 16px; font-weight: 700; cursor: pointer; background: linear-gradient(180deg,#ffe27a,#ff9d3c); color: #2a1602; }
+  @media (pointer: coarse), (max-width: 760px) {
+    #touch { display: block; }
+    #help { display: none; }
+    #hud { max-width: calc(100vw - 186px); padding: 8px 10px; }
+    #hud .sub { display: none; }
+    #quest { font-size: 12px; }
+    #minimap { width: 112px; height: 84px; }
+    #dialog { bottom: 192px; }
+    #toast { bottom: 292px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Saltwind Vale Lantern Road game canvas"></canvas>
+
+<section id="hud" class="panel" aria-live="polite">
+  <h1>Saltwind Vale</h1>
+  <div class="sub">Lantern Road — a small open-world tale</div>
+  <div id="quest"><b>Quest:</b> Relight the Lantern Road. Find the <b>7 lost lanterns</b> scattered from beach to mountain.</div>
+  <div id="lanternBar" aria-label="Lanterns collected"></div>
+  <div id="clock">☀ Morning in the vale</div>
+</section>
+
+<aside id="minimapWrap" class="panel">
+  <div class="label">Saltwind Vale</div>
+  <canvas id="minimap" width="300" height="224"></canvas>
+</aside>
+
+<div id="help" class="panel">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — walk &nbsp;·&nbsp; <kbd>E</kbd> — talk<br>
+  <kbd>Shift</kbd> — hurry &nbsp;·&nbsp; follow the lantern road
+</div>
+
+<div id="toast" class="panel" role="status"></div>
+
+<section id="dialog" class="panel" aria-live="polite">
+  <div id="dialogName">Villager</div>
+  <div id="dialogText"></div>
+  <div id="dialogHint">Press E, Space, or tap TALK to continue</div>
+</section>
+
+<nav id="touch" aria-label="Touch controls">
+  <button class="tbtn" id="btnUp" data-key="up" aria-label="Walk up">▲</button>
+  <button class="tbtn" id="btnLeft" data-key="left" aria-label="Walk left">◀</button>
+  <button class="tbtn" id="btnAct" aria-label="Talk">TALK</button>
+  <button class="tbtn" id="btnRight" data-key="right" aria-label="Walk right">▶</button>
+  <button class="tbtn" id="btnDown" data-key="down" aria-label="Walk down">▼</button>
+</nav>
+
+<div id="win">
+  <div id="winCard" class="panel">
+    <h2>🏮 The Road Is Lit 🏮</h2>
+    <p>Seven lanterns burn again from the salt beach to the pine mountain.<br>
+    Tonight, every traveller in Saltwind Vale can find the way home.</p>
+    <button id="again">Walk the road again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Saltwind Vale: Lantern Road
+   A complete open-world game in one file: no images, no libraries,
+   no network requests. Everything below is drawn with Canvas 2D. */
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const mini = document.getElementById("minimap");
+const mctx = mini.getContext("2d");
+const toastEl = document.getElementById("toast");
+const dialogEl = document.getElementById("dialog");
+const dialogName = document.getElementById("dialogName");
+const dialogText = document.getElementById("dialogText");
+const clockEl = document.getElementById("clock");
+const lanternBar = document.getElementById("lanternBar");
+const winEl = document.getElementById("win");
+
+const WORLD = { w: 3400, h: 2500 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* Deterministic scatter, so the vale looks the same on every visit. */
+let seed = 20261224;
+function rand() {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const between = (a, b) => a + rand() * (b - a);
+
+/* The lantern road: a gentle S-curve from the beach village to the pass. */
+const ROAD = [
+  { x: 420, y: 2180 }, { x: 760, y: 1960 }, { x: 1080, y: 1740 },
+  { x: 1420, y: 1560 }, { x: 1700, y: 1320 }, { x: 1980, y: 1120 },
+  { x: 2280, y: 900 }, { x: 2580, y: 680 }, { x: 2920, y: 430 }
+];
+function roadPoint(t) {
+  const seg = clamp(t, 0, 0.9999) * (ROAD.length - 1);
+  const i = Math.floor(seg), f = seg - i;
+  return { x: lerp(ROAD[i].x, ROAD[i + 1].x, f), y: lerp(ROAD[i].y, ROAD[i + 1].y, f) };
+}
+
+const player = { x: 760, y: 1960, r: 17, speed: 235, dir: 1, walk: 0, moving: false };
+const camera = { x: 0, y: 0 };
+const keys = { up: false, down: false, left: false, right: false, hurry: false };
+let view = { w: innerWidth, h: innerHeight };
+let dayTime = 0.32;              /* 0 dawn … 0.5 noon … 1 midnight, then wraps */
+let collected = 0;
+let toastTimer = 0;
+let activeNpc = null;
+let dialogIndex = 0;
+let won = false;
+let last = performance.now();
+
+/* Seven lost lanterns: beach, village, meadow, forest, ford, pines, pass. */
+const lanterns = [
+  { x: 330,  y: 2260, place: "the salt beach",   got: false },
+  { x: 1010, y: 1830, place: "Lantern Village",  got: false },
+  { x: 1390, y: 1390, place: "the meadow bend",  got: false },
+  { x: 1840, y: 1460, place: "the deep forest",  got: false },
+  { x: 2110, y: 980,  place: "the river ford",   got: false },
+  { x: 2520, y: 820,  place: "the pine slope",   got: false },
+  { x: 2920, y: 430,  place: "the mountain pass", got: false }
+];
+
+/* Villagers with a hint each; talk with E / Space / TALK. */
+const npcs = [
+  { x: 880, y: 1900, name: "Mara the Fisher", color: "#3e7cb1", home: "beach",
+    lines: ["Salt wind took our lanterns the night of the big tide, traveller.",
+            "One still glows somewhere on the beach, south-west of my nets. Walk into its light to take it."] },
+  { x: 1180, y: 1690, name: "Old Bram, Lamplighter", color: "#8a5a2b", home: "village",
+    lines: ["Forty years I lit this road, from shore to pass. Seven lanterns gone in one storm!",
+            "Follow the stone road north-east. A lantern waits here in the village, and one at the meadow bend."] },
+  { x: 1620, y: 1240, name: "Pip the Shepherd", color: "#5d8a4a", home: "meadow",
+    lines: ["My sheep found a lantern in the deep forest, east of here. They would not stop staring at it.",
+            "Mind the trees, and come back before dark — though your lanterns will light your way."] },
+  { x: 2200, y: 1040, name: "Sella the Ferryman", color: "#7a4a8a", home: "ford",
+    lines: ["The river ford is shallow here. A lantern snagged on the far bank, just north of the crossing.",
+            "After that, the pine slope. The road climbs, but the view is worth every step."] },
+  { x: 2740, y: 560, name: "Warden Yara", color: "#a33e3e", home: "pass",
+    lines: ["You carry real light again, traveller. I can see it from the pass.",
+            "The last lantern rests at the very top of the road. Light it, and the whole vale is yours."] }
+];
+
+/* Village houses around the road's second bend. */
+const houses = [
+  { x: 930, y: 1760, w: 118, h: 92, roof: "#a34a32" },
+  { x: 1130, y: 1790, w: 104, h: 84, roof: "#7a4a8a" },
+  { x: 1010, y: 1580, w: 126, h: 96, roof: "#3e7cb1" },
+  { x: 1260, y: 1600, w: 96, h: 80, roof: "#b07a2e" },
+  { x: 830, y: 1600, w: 92, h: 78, roof: "#5d8a4a" },
+  { x: 1180, y: 1420, w: 88, h: 74, roof: "#a34a32" }
+];
+
+/* Scenery scattered once at load: pines, broadleaf trees, rocks, flowers. */
+const trees = [], rocks = [], flowers = [], tufts = [];
+for (let i = 0; i < 340; i++) {
+  const x = between(60, WORLD.w - 60), y = between(80, 2050);
+  const inVillage = x > 760 && x < 1420 && y > 1340 && y < 1960;
+  const onRoad = ROAD.some(p => Math.hypot(p.x - x, p.y - y) < 120);
+  if (inVillage || onRoad) continue;
+  const forestBias = (x > 1500 && y > 900 && y < 1750) || y < 900;
+  if (!forestBias && rand() < 0.72) continue;
+  trees.push({ x, y, s: between(0.75, 1.35), pine: y < 1000 || rand() < 0.45, tone: rand() });
+}
+for (let i = 0; i < 90; i++) rocks.push({ x: between(60, WORLD.w - 60), y: between(60, 2150), s: between(0.5, 1.5) });
+for (let i = 0; i < 260; i++) flowers.push({ x: between(60, WORLD.w - 60), y: between(500, 2080), c: ["#ffd166", "#ef476f", "#ffffff", "#c77dff"][i % 4] });
+for (let i = 0; i < 420; i++) tufts.push({ x: between(40, WORLD.w - 40), y: between(420, 2120), s: between(0.7, 1.4) });
+
+/* Lantern posts that already line the road (scenery + night glow). */
+const posts = [];
+for (let t = 0.02; t < 1; t += 0.045) {
+  const p = roadPoint(t), q = roadPoint(Math.min(1, t + 0.01));
+  const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
+  const side = posts.length % 2 ? 1 : -1;
+  posts.push({ x: p.x + (-dy / len) * 58 * side, y: p.y + (dx / len) * 58 * side });
+}
+
+for (let i = 0; i < 7; i++) {
+  const pip = document.createElement("div");
+  pip.className = "pip";
+  lanternBar.appendChild(pip);
+}
+function refreshHud() {
+  [...lanternBar.children].forEach((pip, i) => pip.classList.toggle("on", i < collected));
+  document.getElementById("quest").innerHTML = won
+    ? "<b>Quest complete:</b> the Lantern Road burns bright from beach to pass. 🏮"
+    : "<b>Quest:</b> Relight the Lantern Road — <b>" + collected + " / 7</b> lanterns found. Talk to villagers for hints.";
+}
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  toastTimer = 3.2;
+}
+
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  view = { w: innerWidth, h: innerHeight };
+  canvas.width = Math.round(view.w * dpr);
+  canvas.height = Math.round(view.h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+/* ---------- input: keyboard + touch buttons ---------- */
+const keyMap = {
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ShiftLeft: "hurry", ShiftRight: "hurry"
+};
+addEventListener("keydown", e => {
+  if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+  if ((e.code === "KeyE" || e.code === "Space") && !e.repeat) { interact(); e.preventDefault(); }
+});
+addEventListener("keyup", e => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
+document.querySelectorAll(".tbtn[data-key]").forEach(btn => {
+  const k = btn.dataset.key;
+  const on = e => { keys[k] = true; e.preventDefault(); };
+  const off = e => { keys[k] = false; e.preventDefault(); };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointerleave", off);
+  btn.addEventListener("pointercancel", off);
+});
+document.getElementById("btnAct").addEventListener("pointerdown", e => { e.preventDefault(); interact(); });
+document.getElementById("again").addEventListener("click", () => location.reload());
+
+function interact() {
+  if (activeNpc) { advanceDialog(); return; }
+  const npc = npcs.find(n => dist(n, player) < 78);
+  if (npc) {
+    activeNpc = npc; dialogIndex = 0;
+    dialogName.textContent = npc.name;
+    dialogText.textContent = npc.lines[0];
+    dialogEl.classList.add("show");
+  }
+}
+function advanceDialog() {
+  dialogIndex++;
+  if (dialogIndex >= activeNpc.lines.length) {
+    activeNpc = null;
+    dialogEl.classList.remove("show");
+  } else {
+    dialogText.textContent = activeNpc.lines[dialogIndex];
+  }
+}
+
+/* ---------- world logic ---------- */
+function blocked(x, y) {
+  if (x < 34 || y < 40 || x > WORLD.w - 34 || y > WORLD.h - 30) return true;
+  if (y > 2330) return true;                       /* the sea */
+  for (const h of houses)
+    if (x > h.x - 8 && x < h.x + h.w + 8 && y > h.y + 18 && y < h.y + h.h + 10) return true;
+  for (const t of trees)
+    if (Math.abs(t.x - x) < 20 && Math.abs(t.y - y) < 16 && Math.hypot(t.x - x, t.y - y) < 19) return true;
+  return false;
+}
+
+function update(dt) {
+  dayTime = (dayTime + dt / 240) % 1;              /* a full day every 4 minutes */
+  let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  player.moving = !!(dx || dy);
+  if (player.moving && !activeNpc) {
+    const len = Math.hypot(dx, dy);
+    const speed = player.speed * (keys.hurry ? 1.65 : 1);
+    const nx = player.x + (dx / len) * speed * dt;
+    const ny = player.y + (dy / len) * speed * dt;
+    if (!blocked(nx, player.y)) player.x = nx;
+    if (!blocked(player.x, ny)) player.y = ny;
+    if (dx) player.dir = dx > 0 ? 1 : -1;
+    player.walk += dt * (keys.hurry ? 13 : 9);
+  }
+  camera.x = clamp(player.x - view.w / 2, 0, Math.max(0, WORLD.w - view.w));
+  camera.y = clamp(player.y - view.h / 2, 0, Math.max(0, WORLD.h - view.h));
+
+  for (const l of lanterns) {
+    if (!l.got && dist(l, player) < 46) {
+      l.got = true; collected++;
+      refreshHud();
+      if (collected >= 7) {
+        won = true; refreshHud();
+        setTimeout(() => winEl.classList.add("show"), 650);
+        toast("🏮 All 7 lanterns relit — the road home is bright!");
+      } else {
+        toast("🏮 Lantern found at " + l.place + " — " + collected + " of 7");
+      }
+    }
+  }
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) toastEl.classList.remove("show");
+  }
+  const phase = dayTime < 0.22 ? "🌅 Dawn over the salt flats"
+    : dayTime < 0.45 ? "☀ Morning in the vale"
+    : dayTime < 0.62 ? "🌤 Afternoon on the road"
+    : dayTime < 0.78 ? "🌇 Dusk — lanterns wake"
+    : "🌙 Night: follow the lights";
+  if (clockEl.textContent !== phase) clockEl.textContent = phase;
+}
+
+/* Darkness 0 (noon) … 0.62 (deep night), smooth at dawn and dusk. */
+function darkness() {
+  const sun = Math.sin(dayTime * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5;
+  return clamp(0.66 - sun * 0.78, 0, 0.62);
+}
+
+/* ---------- drawing helpers ---------- */
+const sx = x => x - camera.x;
+const sy = y => y - camera.y;
+const onScreen = (x, y, m = 140) => x > camera.x - m && x < camera.x + view.w + m && y > camera.y - m && y < camera.y + view.h + m;
+
+function glow(x, y, r, strength) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, "rgba(255,196,86," + strength + ")");
+  g.addColorStop(0.45, "rgba(255,150,50," + strength * 0.42 + ")");
+  g.addColorStop(1, "rgba(255,140,40,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawTerrain(now) {
+  /* meadow base */
+  ctx.fillStyle = "#6fae56";
+  ctx.fillRect(0, 0, view.w, view.h);
+  /* meadow patches */
+  ctx.fillStyle = "rgba(255,255,190,0.10)";
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 613) % WORLD.w), y = 500 + ((i * 389) % 1550);
+    if (onScreen(x, y, 320)) { ctx.beginPath(); ctx.ellipse(sx(x), sy(y), 230, 110, i, 0, Math.PI * 2); ctx.fill(); }
+  }
+  /* forest floor */
+  ctx.fillStyle = "#4d7d45";
+  ctx.fillRect(sx(1480), sy(880), 980, 900);
+  ctx.beginPath(); ctx.ellipse(sx(1970), sy(1330), 560, 470, 0, 0, Math.PI * 2); ctx.fill();
+  /* mountain rock */
+  const rock = ctx.createLinearGradient(0, sy(0), 0, sy(760));
+  rock.addColorStop(0, "#8d93a5"); rock.addColorStop(1, "#6d7a72");
+  ctx.fillStyle = rock;
+  ctx.beginPath();
+  ctx.moveTo(sx(0), sy(0)); ctx.lineTo(sx(WORLD.w), sy(0)); ctx.lineTo(sx(WORLD.w), sy(430));
+  ctx.lineTo(sx(2750), sy(620)); ctx.lineTo(sx(2050), sy(520)); ctx.lineTo(sx(1350), sy(680));
+  ctx.lineTo(sx(650), sy(560)); ctx.lineTo(sx(0), sy(720)); ctx.closePath(); ctx.fill();
+  /* snow-capped peaks */
+  for (let i = 0; i < 9; i++) {
+    const x = 260 + i * 390, y = 120 + (i % 3) * 90, w = 330, h = 300;
+    if (!onScreen(x, y, 420)) continue;
+    ctx.fillStyle = i % 2 ? "#7c8499" : "#69738c";
+    ctx.beginPath();
+    ctx.moveTo(sx(x - w / 2), sy(y + h)); ctx.lineTo(sx(x), sy(y)); ctx.lineTo(sx(x + w / 2), sy(y + h));
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f4f8ff";
+    ctx.beginPath();
+    ctx.moveTo(sx(x - 58), sy(y + 78)); ctx.lineTo(sx(x), sy(y)); ctx.lineTo(sx(x + 58), sy(y + 78));
+    ctx.lineTo(sx(x + 22), sy(y + 58)); ctx.lineTo(sx(x), sy(y + 84)); ctx.lineTo(sx(x - 24), sy(y + 56));
+    ctx.closePath(); ctx.fill();
+  }
+  /* river, running from the pines to the sea */
+  ctx.strokeStyle = "#4aa3c7"; ctx.lineCap = "round";
+  ctx.lineWidth = 74;
+  ctx.beginPath();
+  ctx.moveTo(sx(2380), sy(560));
+  ctx.bezierCurveTo(sx(2240), sy(900), sx(2060), sy(1080), sx(1980), sy(1400));
+  ctx.bezierCurveTo(sx(1900), sy(1720), sx(1720), sy(2050), sx(1560), sy(2380));
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 7;
+  ctx.setLineDash([26, 34]); ctx.lineDashOffset = -now / 28;
+  ctx.beginPath();
+  ctx.moveTo(sx(2380), sy(560));
+  ctx.bezierCurveTo(sx(2240), sy(900), sx(2060), sy(1080), sx(1980), sy(1400));
+  ctx.bezierCurveTo(sx(1900), sy(1720), sx(1720), sy(2050), sx(1560), sy(2380));
+  ctx.stroke(); ctx.setLineDash([]);
+  /* beach and sea */
+  ctx.fillStyle = "#ecd9a0";
+  ctx.fillRect(sx(0), sy(2050), WORLD.w, 300);
+  ctx.beginPath(); ctx.ellipse(sx(700), sy(2070), 900, 120, 0, 0, Math.PI * 2); ctx.fill();
+  const sea = ctx.createLinearGradient(0, sy(2260), 0, sy(WORLD.h));
+  sea.addColorStop(0, "#3d9db8"); sea.addColorStop(1, "#1d5f86");
+  ctx.fillStyle = sea;
+  ctx.fillRect(sx(0), sy(2310), WORLD.w, WORLD.h - 2310);
+  ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 5;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    for (let x = 0; x <= WORLD.w; x += 60) {
+      const y = 2316 + i * 34 + Math.sin(now / 620 + x / 180 + i * 2) * 7;
+      if (x === 0) ctx.moveTo(sx(x), sy(y)); else ctx.lineTo(sx(x), sy(y));
+    }
+    ctx.stroke();
+  }
+  /* village green */
+  ctx.fillStyle = "#7cb85e";
+  ctx.beginPath(); ctx.ellipse(sx(1080), sy(1660), 380, 300, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawRoad() {
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [width, color] of [[92, "#b99a68"], [76, "#cdb07c"], [58, "#dec48f"]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath();
+    ROAD.forEach((p, i) => i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y)));
+    ctx.stroke();
+  }
+  /* stepping stones */
+  ctx.fillStyle = "rgba(120,100,70,0.5)";
+  for (let t = 0.01; t < 1; t += 0.018) {
+    const p = roadPoint(t);
+    if (!onScreen(p.x, p.y, 60)) continue;
+    ctx.beginPath(); ctx.ellipse(sx(p.x), sy(p.y), 13, 8, t * 9, 0, Math.PI * 2); ctx.fill();
+  }
+  /* ford planks where the road crosses the river */
+  ctx.fillStyle = "#8a6238";
+  for (let i = 0; i < 7; i++) ctx.fillRect(sx(2046 + i * 4), sy(1018 + i * 15), 92, 11);
+}
+
+function drawHouse(h, now) {
+  if (!onScreen(h.x + h.w / 2, h.y + h.h / 2, 220)) return;
+  const x = sx(h.x), y = sy(h.y);
+  ctx.fillStyle = "rgba(0,0,0,0.20)";
+  ctx.beginPath(); ctx.ellipse(x + h.w / 2, y + h.h + 12, h.w * 0.58, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#f2e3c2"; ctx.fillRect(x, y + 26, h.w, h.h - 26);
+  ctx.strokeStyle = "#9a7a4e"; ctx.lineWidth = 3; ctx.strokeRect(x, y + 26, h.w, h.h - 26);
+  ctx.fillStyle = h.roof;
+  ctx.beginPath();
+  ctx.moveTo(x - 14, y + 34); ctx.lineTo(x + h.w / 2, y - 28); ctx.lineTo(x + h.w + 14, y + 34);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  ctx.moveTo(x + h.w / 2, y - 28); ctx.lineTo(x + h.w + 14, y + 34); ctx.lineTo(x + h.w / 2, y + 34);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#6b4423";
+  ctx.fillRect(x + h.w / 2 - 14, y + h.h - 46, 28, 46);
+  ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(x + h.w / 2 + 8, y + h.h - 24, 3, 0, Math.PI * 2); ctx.fill();
+  const lit = darkness() > 0.18;
+  ctx.fillStyle = lit ? "#ffca66" : "#bfe3f2";
+  ctx.fillRect(x + 14, y + 48, 24, 24);
+  ctx.fillRect(x + h.w - 38, y + 48, 24, 24);
+  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 2;
+  ctx.strokeRect(x + 14, y + 48, 24, 24); ctx.strokeRect(x + h.w - 38, y + 48, 24, 24);
+  if (lit) glow(x + h.w / 2, y + 60, 95, 0.30);
+  /* chimney smoke */
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  for (let i = 0; i < 3; i++) {
+    const rise = ((now / 900 + i / 3) % 1);
+    ctx.beginPath();
+    ctx.arc(x + h.w - 26 + rise * 22, y - 22 - rise * 46, 6 + rise * 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#8a8f99"; ctx.fillRect(x + h.w - 36, y - 24, 20, 30);
+}
+
+function drawTree(t) {
+  if (!onScreen(t.x, t.y, 120)) return;
+  const x = sx(t.x), y = sy(t.y), s = t.s;
+  ctx.fillStyle = "rgba(0,0,0,0.20)";
+  ctx.beginPath(); ctx.ellipse(x + 8 * s, y + 6 * s, 30 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#6b4423"; ctx.fillRect(x - 5 * s, y - 22 * s, 10 * s, 28 * s);
+  if (t.pine) {
+    const greens = ["#24513a", "#2d6547", "#357a52"];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = greens[i];
+      const w = (46 - i * 11) * s, top = y - (96 - i * 26) * s, base = y - (34 - i * 24) * s;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, base); ctx.lineTo(x, top); ctx.lineTo(x + w / 2, base);
+      ctx.closePath(); ctx.fill();
+    }
+  } else {
+    const greens = ["#3d7a35", "#4c9140", "#5da84e"];
+    [[0, -62, 34], [-26, -42, 26], [26, -42, 26], [0, -36, 30]].forEach(([ox, oy, r], i) => {
+      ctx.fillStyle = greens[(i + (t.tone > 0.5 ? 1 : 0)) % 3];
+      ctx.beginPath(); ctx.arc(x + ox * s, y + oy * s, r * s, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = "rgba(255,120,120,0.85)";
+    [[-14, -58], [16, -70], [4, -38]].forEach(([ox, oy]) => {
+      ctx.beginPath(); ctx.arc(x + ox * s, y + oy * s, 4 * s, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+}
+
+function drawLanternShape(x, y, scale, now, phase) {
+  const bob = Math.sin(now / 420 + phase) * 4;
+  glow(x, y + bob, 92 * scale, 0.55 + darkness() * 0.5);
+  ctx.strokeStyle = "#5a3a16"; ctx.lineWidth = 3 * scale;
+  ctx.beginPath(); ctx.moveTo(x, y - 34 * scale + bob); ctx.lineTo(x, y - 18 * scale + bob); ctx.stroke();
+  const body = ctx.createLinearGradient(x, y - 20 * scale + bob, x, y + 22 * scale + bob);
+  body.addColorStop(0, "#ffe9a8"); body.addColorStop(0.55, "#ffb84d"); body.addColorStop(1, "#ff8a3c");
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(x, y + bob, 17 * scale, 22 * scale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(122,72,18,0.75)"; ctx.lineWidth = 2 * scale;
+  for (const f of [-0.62, -0.3, 0, 0.3, 0.62]) {
+    ctx.beginPath(); ctx.ellipse(x, y + bob, Math.max(2, 17 * Math.abs(f)) * scale, 22 * scale, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = "#7a4812";
+  ctx.fillRect(x - 10 * scale, y - 25 * scale + bob, 20 * scale, 6 * scale);
+  ctx.fillRect(x - 10 * scale, y + 20 * scale + bob, 20 * scale, 6 * scale);
+  ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 3 * scale;
+  ctx.beginPath(); ctx.moveTo(x, y + 26 * scale + bob); ctx.lineTo(x, y + 40 * scale + bob); ctx.stroke();
+}
+
+function drawPerson(x, y, color, dir, walk, isPlayer, now) {
+  const bob = Math.abs(Math.sin(walk)) * 3;
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath(); ctx.ellipse(x, y + 20, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+  /* legs */
+  ctx.strokeStyle = "#3a3f52"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  const swing = Math.sin(walk) * 9;
+  ctx.beginPath(); ctx.moveTo(x - 5, y + 6 - bob); ctx.lineTo(x - 5 + swing, y + 19); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 5, y + 6 - bob); ctx.lineTo(x + 5 - swing, y + 19); ctx.stroke();
+  /* cloak / tunic */
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - 14, y + 10 - bob); ctx.quadraticCurveTo(x - 15, y - 16 - bob, x, y - 18 - bob);
+  ctx.quadraticCurveTo(x + 15, y - 16 - bob, x + 14, y + 10 - bob);
+  ctx.quadraticCurveTo(x, y + 15 - bob, x - 14, y + 10 - bob);
+  ctx.fill();
+  /* belt + satchel */
+  ctx.fillStyle = "#5a3a16"; ctx.fillRect(x - 13, y + 1 - bob, 26, 5);
+  ctx.fillStyle = "#8a6238"; ctx.fillRect(x + 7 * dir, y + 3 - bob, 10, 9);
+  /* head and hood / hair */
+  ctx.fillStyle = "#f2c79b";
+  ctx.beginPath(); ctx.arc(x, y - 27 - bob, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = isPlayer ? "#2e6f5e" : "#4a3421";
+  ctx.beginPath(); ctx.arc(x, y - 30 - bob, 11.5, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+  if (isPlayer) {
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y - 30 - bob); ctx.lineTo(x, y - 48 - bob); ctx.lineTo(x + 12, y - 30 - bob);
+    ctx.closePath(); ctx.fill();
+  }
+  /* eyes */
+  ctx.fillStyle = "#222";
+  ctx.beginPath(); ctx.arc(x - 4 + dir * 2, y - 26 - bob, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 4 + dir * 2, y - 26 - bob, 1.7, 0, Math.PI * 2); ctx.fill();
+  /* the player's own carried lantern, brighter with every find */
+  if (isPlayer) drawLanternShape(x + 24 * dir, y - 2 - bob, 0.62 + collected * 0.045, now, 0);
+}
+
+function drawWorld(now) {
+  drawTerrain(now);
+  drawRoad();
+  /* grass tufts and flowers */
+  ctx.strokeStyle = "rgba(46,110,52,0.8)"; ctx.lineWidth = 2;
+  for (const t of tufts) {
+    if (!onScreen(t.x, t.y, 40)) continue;
+    const x = sx(t.x), y = sy(t.y);
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x - 5 * t.s, y - 11 * t.s);
+    ctx.moveTo(x, y); ctx.lineTo(x, y - 13 * t.s);
+    ctx.moveTo(x, y); ctx.lineTo(x + 5 * t.s, y - 11 * t.s);
+    ctx.stroke();
+  }
+  for (const f of flowers) {
+    if (!onScreen(f.x, f.y, 30)) continue;
+    ctx.fillStyle = f.c;
+    ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff3b0";
+    ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), 1.4, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const r of rocks) {
+    if (!onScreen(r.x, r.y, 80)) continue;
+    ctx.fillStyle = "#8a8f99";
+    ctx.beginPath(); ctx.ellipse(sx(r.x), sy(r.y), 20 * r.s, 13 * r.s, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#a7adb8";
+    ctx.beginPath(); ctx.ellipse(sx(r.x) - 5 * r.s, sy(r.y) - 5 * r.s, 11 * r.s, 7 * r.s, 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  /* road lantern posts */
+  for (const p of posts) {
+    if (!onScreen(p.x, p.y, 120)) continue;
+    ctx.fillStyle = "#5a4632";
+    ctx.fillRect(sx(p.x) - 3, sy(p.y) - 52, 6, 56);
+    ctx.fillRect(sx(p.x) - 3, sy(p.y) - 56, 20, 5);
+    drawLanternShape(sx(p.x) + 15, sy(p.y) - 34, 0.55, now, p.x * 0.01);
+  }
+  houses.forEach(h => drawHouse(h, now));
+  /* depth-sorted actors and trees, so the vale feels layered */
+  const actors = [];
+  trees.forEach(t => actors.push({ y: t.y, draw: () => drawTree(t) }));
+  npcs.forEach((n, i) => actors.push({
+    y: n.y,
+    draw: () => {
+      if (!onScreen(n.x, n.y, 90)) return;
+      drawPerson(sx(n.x), sy(n.y), n.color, player.x >= n.x ? 1 : -1, now / 700 + i, false, now);
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(10,16,28,0.65)";
+      const label = n.name.split(",")[0];
+      const w = ctx.measureText(label).width + 14;
+      ctx.beginPath(); ctx.roundRect(sx(n.x) - w / 2, sy(n.y) - 74, w, 20, 9); ctx.fill();
+      ctx.fillStyle = "#fff7e0";
+      ctx.fillText(label, sx(n.x), sy(n.y) - 60);
+      if (dist(n, player) < 78 && !activeNpc) {
+        const bounce = Math.sin(now / 240) * 4;
+        ctx.fillStyle = "#ffd982";
+        ctx.font = "bold 20px system-ui, sans-serif";
+        ctx.fillText("!", sx(n.x), sy(n.y) - 84 + bounce);
+      }
+    }
+  }));
+  lanterns.forEach((l, i) => {
+    if (l.got) return;
+    actors.push({
+      y: l.y,
+      draw: () => {
+        if (!onScreen(l.x, l.y, 160)) return;
+        ctx.fillStyle = "rgba(90,58,22,0.9)";
+        ctx.fillRect(sx(l.x) - 3, sy(l.y) + 18, 6, 30);
+        drawLanternShape(sx(l.x), sy(l.y), 1.15, now, i * 1.7);
+        ctx.strokeStyle = "rgba(255,217,130," + (0.55 + Math.sin(now / 300 + i) * 0.3) + ")";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(sx(l.x), sy(l.y) + 48, 34 + Math.sin(now / 300 + i) * 6, 11, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
+  });
+  actors.push({
+    y: player.y,
+    draw: () => drawPerson(sx(player.x), sy(player.y), "#2e8b74", player.dir, player.moving ? player.walk : 0, true, now)
+  });
+  actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
+
+  /* place names, painted on the land */
+  ctx.textAlign = "center";
+  ctx.font = "italic 600 30px Georgia, serif";
+  const places = [
+    ["Salt Beach", 620, 2210], ["Lantern Village", 1080, 1355],
+    ["Whisperwood", 1960, 1210], ["Pine Slope", 2560, 760],
+    ["The Mountain Pass", 2920, 330]
+  ];
+  for (const [name, x, y] of places) {
+    if (!onScreen(x, y, 300)) continue;
+    ctx.fillStyle = "rgba(255,250,230,0.88)";
+    ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 6;
+    ctx.fillText(name, sx(x), sy(y));
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawNight(now) {
+  const d = darkness();
+  if (d <= 0.01) return;
+  ctx.fillStyle = "rgba(8,14,42," + d + ")";
+  ctx.fillRect(0, 0, view.w, view.h);
+  /* stars */
+  ctx.fillStyle = "rgba(255,255,255," + clamp(d, 0, 0.85) + ")";
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 173) % Math.max(1, view.w), y = (i * 97) % Math.max(1, view.h * 0.55);
+    ctx.fillRect(x, y, i % 5 === 0 ? 2.4 : 1.4, i % 5 === 0 ? 2.4 : 1.4);
+  }
+  /* warm pools of light cut through the dark (additive glow) */
+  ctx.globalCompositeOperation = "lighter";
+  glow(sx(player.x), sy(player.y), 210 + collected * 22, 0.34);
+  for (const p of posts) if (onScreen(p.x, p.y, 160)) glow(sx(p.x) + 15, sy(p.y) - 34, 105, 0.26);
+  for (const l of lanterns) if (!l.got && onScreen(l.x, l.y, 200)) glow(sx(l.x), sy(l.y), 150, 0.4);
+  ctx.globalCompositeOperation = "source-over";
+  /* dusk tint */
+  if (dayTime > 0.6 && dayTime < 0.82) {
+    ctx.fillStyle = "rgba(255,120,60,0.10)";
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
+}
+
+
+/* Quest marker: a bouncing gold arrow over the nearest lost lantern,
+   or an edge arrow with its distance when it lies off-screen. */
+function nearestLantern() {
+  let best = null, bestD = Infinity;
+  for (const l of lanterns) {
+    if (l.got) continue;
+    const d = dist(l, player);
+    if (d < bestD) { bestD = d; best = l; }
+  }
+  return best ? { lantern: best, distance: bestD } : null;
+}
+function drawQuestMarker(now) {
+  const target = nearestLantern();
+  if (!target) return;
+  const l = target.lantern;
+  const bounce = Math.sin(now / 260) * 7;
+  ctx.save();
+  ctx.textAlign = "center";
+  if (onScreen(l.x, l.y, 40)) {
+    const x = sx(l.x), y = sy(l.y) - 92 + bounce;
+    ctx.fillStyle = "#ffd166";
+    ctx.strokeStyle = "rgba(90,58,22,0.9)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 26); ctx.lineTo(x - 15, y); ctx.lineTo(x - 6, y);
+    ctx.lineTo(x - 6, y - 18); ctx.lineTo(x + 6, y - 18); ctx.lineTo(x + 6, y);
+    ctx.lineTo(x + 15, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.fillStyle = "#fff7e0";
+    ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 5;
+    ctx.fillText("lost lantern", x, y - 28);
+  } else {
+    const cx = view.w / 2, cy = view.h / 2;
+    const angle = Math.atan2(sy(l.y) - cy, sx(l.x) - cx);
+    const margin = 64;
+    const ex = clamp(cx + Math.cos(angle) * (cx - margin), margin, view.w - margin);
+    const ey = clamp(cy + Math.sin(angle) * (cy - margin), margin + 40, view.h - margin);
+    ctx.translate(ex, ey);
+    ctx.rotate(angle);
+    ctx.fillStyle = "rgba(16,24,38,0.78)";
+    ctx.strokeStyle = "#ffd982"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11);
+    ctx.closePath(); ctx.fill();
+    ctx.rotate(-angle);
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.fillStyle = "#fff7e0";
+    ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = 4;
+    ctx.fillText("🏮 " + Math.round(target.distance / 10) + "m", 0, 44);
+  }
+  ctx.restore();
+}
+
+function drawMinimap(now) {
+  const W = mini.width, H = mini.height;
+  const mx = x => x / WORLD.w * W, my = y => y / WORLD.h * H;
+  mctx.fillStyle = "#6fae56"; mctx.fillRect(0, 0, W, H);
+  mctx.fillStyle = "#8d93a5"; mctx.fillRect(0, 0, W, my(620));
+  mctx.fillStyle = "#4d7d45"; mctx.fillRect(mx(1480), my(880), mx(980), my(900));
+  mctx.fillStyle = "#ecd9a0"; mctx.fillRect(0, my(2050), W, my(300));
+  mctx.fillStyle = "#2b7ea6"; mctx.fillRect(0, my(2310), W, H - my(2310));
+  mctx.strokeStyle = "#dec48f"; mctx.lineWidth = 5; mctx.lineCap = "round";
+  mctx.beginPath();
+  ROAD.forEach((p, i) => i ? mctx.lineTo(mx(p.x), my(p.y)) : mctx.moveTo(mx(p.x), my(p.y)));
+  mctx.stroke();
+  mctx.fillStyle = "#f2e3c2";
+  houses.forEach(h => mctx.fillRect(mx(h.x), my(h.y), 7, 6));
+  /* remaining lanterns pulse gold; villagers are blue; you are white */
+  lanterns.forEach((l, i) => {
+    if (l.got) return;
+    mctx.fillStyle = "#ffd166";
+    mctx.beginPath();
+    mctx.arc(mx(l.x), my(l.y), 4.5 + Math.sin(now / 280 + i) * 1.4, 0, Math.PI * 2);
+    mctx.fill();
+  });
+  const questTarget = nearestLantern();
+  if (questTarget) {
+    mctx.strokeStyle = "#ffffff"; mctx.lineWidth = 2;
+    mctx.beginPath();
+    mctx.arc(mx(questTarget.lantern.x), my(questTarget.lantern.y),
+             9 + Math.sin(now / 260) * 2.5, 0, Math.PI * 2);
+    mctx.stroke();
+  }
+  mctx.fillStyle = "#7ec8f7";
+  npcs.forEach(n => { mctx.beginPath(); mctx.arc(mx(n.x), my(n.y), 3.4, 0, Math.PI * 2); mctx.fill(); });
+  mctx.strokeStyle = "rgba(255,255,255,0.85)"; mctx.lineWidth = 1.6;
+  mctx.strokeRect(mx(camera.x), my(camera.y), mx(view.w), my(view.h));
+  mctx.fillStyle = "#ffffff";
+  mctx.strokeStyle = "#17301f"; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.arc(mx(player.x), my(player.y), 5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  drawWorld(now);
+  drawNight(now);
+  drawQuestMarker(now);
+  drawMinimap(now);
+  requestAnimationFrame(frame);
+}
+refreshHud();
+toast("🏮 Welcome to Saltwind Vale — find the 7 lost lanterns!");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
